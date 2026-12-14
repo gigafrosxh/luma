@@ -17,12 +17,18 @@ function updateModel(){
 }
 picker.onchange=updateModel
 updateModel()
-function message({role,content,model}){
+function message({role,content,model,stats}){
  const el=document.createElement('p')
  el.className=role
  if(role==="assistant")el.dataset.author="✦   "+modelName(model)
  el.textContent=content
  log.append(el)
+ if(stats){
+   const meta=document.createElement('div')
+   meta.className='usage'
+   meta.textContent=(stats.inputEstimated?'≈':'')+stats.input+' Input · '+(stats.outputEstimated?'≈':'')+stats.output+' Output · '+(stats.cache??'–')+' Cache · '+(stats.ms/1000).toFixed(1)+' s'
+   log.append(meta)
+ }
  return el
 }
 function bottom(){ $('article').scrollTop=$('article').scrollHeight }
@@ -105,8 +111,8 @@ $('#send').onclick=async()=>{
  $('#send').title='Stoppen'
  $('#notice').textContent=modelName(model)+' antwortet …'
  bottom()
- let error
- try{error=await api.ask([...chat,question],$('#think').checked,model)}
+ let error,stats
+ try{({error,stats}=await api.ask([...chat,question],$('#think').checked,model))}
  catch{error='Anfrage fehlgeschlagen.'}
  const reply=answer.textContent
  answer=null
@@ -118,7 +124,11 @@ $('#send').onclick=async()=>{
  $('#send').innerHTML=icon('send')
  $('#send').title='Senden'
  if(reply){
-   chat.push(question,{role:'assistant',content:reply,model})
+   if(stats&&stats.output==null){
+     stats.output=Math.ceil(reply.length/4)
+     stats.outputEstimated=true
+   }
+   chat.push(question,{role:'assistant',content:reply,model,stats})
    chats=[chat,...chats.filter(c=>c!==chat)]
  }
  show(chat)
@@ -145,6 +155,6 @@ $('#theme').onclick=()=>{
 $('#panel').onclick=()=>document.body.classList.toggle('collapsed')
 if(navigator.platform.includes('Mac'))$('kbd').textContent='⌘ N'
 document.onkeydown=e=>{
- if(!busy&&!modal.open&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='n')$('#fresh').click()
+ if(!busy&&!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='n')$('#fresh').click()
 }
 

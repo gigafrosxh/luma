@@ -2,7 +2,7 @@ from pathlib import Path
 import shutil, zipfile, hashlib, json
 dist=Path('dist')
 dist.mkdir(exist_ok=True)
-files=['package.json','main.js','bridge.js','index.html','ui.js','style.css','art.js']
+files=['package.json','main.js','bridge.js','index.html','ui.js','style.css','art.js','stats.js']
 electron=Path('node_modules/electron')
 win=dist/'Luma'
 if not (win/'Luma.exe').exists(): shutil.copytree(electron/'dist',win,dirs_exist_ok=True)

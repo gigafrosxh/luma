@@ -66,3 +66,33 @@ dialog[open],.sending .user:nth-last-child(2),.sending .assistant:last-child{ani
 #model{font:inherit;font-weight:550;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 10px;cursor:pointer;transition:border-color .2s}
 #model:hover,#model:focus-visible{border-color:var(--accent)}
 #send{margin-left:auto}
+.usage{color:var(--muted);font-size:12px;margin:-19px 0 25px}
+#analytics{width:min(980px,96vw);max-height:94vh;background:var(--bg);color:var(--muted);font-size:13px;padding:22px}
+#analytics b,#analytics strong{color:var(--text)}
+#analytics .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#analytics select,#analytics input{min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:7px;font:inherit}
+#analytics .filters{margin:10px 0}
+#scope{flex:1}
+#watts{width:85px}
+#summary{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+#summary div,.tile{background:var(--card);border:1px solid var(--line);padding:13px;border-radius:15px}
+#summary strong{display:block;font-size:clamp(15px,1.8vw,22px);margin-top:5px;font-variant-numeric:tabular-nums}
+#summary div:nth-child(2) strong,.blue{color:#769eff}
+#summary div:nth-child(3) strong,.pink{color:#c185fa}
+#summary div:nth-child(4) strong{color:#35bca5}
+.tile,.note{margin-top:10px}
+#heat{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin:12px 0}
+#heat button{padding:0;background:var(--line);border-radius:4px}
+#heat .level1{background:#473e78}#heat .level2{background:#6451b3}#heat .level3{background:#8169ed}#heat .level4{background:#998afa}#heat .level5{background:#63d5ea}
+#heat button:disabled{opacity:.22}
+#heat button:hover,#heat .picked{outline:2px solid var(--text)}
+.graphs{display:grid;grid-template-columns:1.55fr 1fr;gap:10px}
+#split,#trend{margin-top:12px}
+#split progress{display:block;accent-color:#9481ff;width:100%;margin:5px 0 12px}
+#split progress:last-child{accent-color:#36bcad}
+#breakdown{overflow:auto}
+#analytics table{width:100%;text-align:right;font-size:12px}
+#analytics td,#analytics th{padding:6px;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#analytics td:first-child,#analytics th:first-child{text-align:left}
+#analytics .note{line-height:1.6}
+#analytics #watts{position:static;opacity:1;margin:0 6px}

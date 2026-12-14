@@ -15,6 +15,11 @@ app.whenReady().then(()=>{
  })
  ipcMain.on('stop',()=>active?.abort())
  ipcMain.handle('ask',async(e,history,think,model)=>{
+   const stats={at:Date.now()}
+   const error=await generate()
+   stats.ms=Date.now()-stats.at
+   return {error,stats}
+   async function generate(){
    if(!['qwen3.5:35b-a3b','llama3.3:70b-instruct-q2_K'].includes(model))return 'Unbekanntes Modell.'
    const llama=model==='llama3.3:70b-instruct-q2_K'
    history=history.map(({role,content})=>({role,content}))
@@ -34,35 +39,52 @@ app.whenReady().then(()=>{
        if(left<0)break
        messages.unshift(history[i],history[i+1])
      }
-     const res=await net.fetch('https://ai-api.fnsndn.at/v1/chat/completions',{
+     stats.input=Math.ceil(messages.reduce((n,m)=>n+m.content.length+12,0)/4)
+     stats.inputEstimated=true
+     const request=includeUsage=>net.fetch('https://ai-api.fnsndn.at/v1/chat/completions',{
        method:'POST',redirect:'error',signal:controller.signal,
        headers:{Authorization:'Bearer '+key(),'Content-Type':'application/json'},
-       body:JSON.stringify({model,messages,stream:true,
+       body:JSON.stringify({model,messages,stream:true,stream_options:includeUsage?{include_usage:true}:undefined,
          max_tokens:16384,
          ...(llama||think?{}:{reasoning_effort:'none',temperature:0.7,top_p:0.8,presence_penalty:1.5})})
      })
+     let res=await request(true)
+     if(res.status===400&&/stream_options|include_usage/i.test(await res.clone().text()))res=await request(false)
      if(!res.ok)return ({401:'API-Key ungültig. Bitte in den Einstellungen ändern.',429:'Zu viele Anfragen. Bitte kurz warten.'})[res.status]||'Serverfehler HTTP '+res.status
-     let buffer='',received=false,finished=false
+     let limited=false,buffer='',received=false,finished=false
      for await(const part of res.body.pipeThrough(new TextDecoderStream())){
        const lines=(buffer+part).split('\n')
        buffer=lines.pop()
        for(const line of lines){
          if(!line.startsWith('data:'))continue
          const data=line.slice(5).trim()
-         if(data==='[DONE]')return received?'':'Keine Textantwort. Versuche es ohne Denkmodus.'
-         const choice=JSON.parse(data).choices?.[0]
+         if(data==='[DONE]')return limited?'Ausgabelimit erreicht.':received?'':'Keine Textantwort. Versuche es ohne Denkmodus.'
+         const packet=JSON.parse(data)
+         const usage=packet.usage
+         if(usage){
+           const valid=n=>Number.isSafeInteger(n)&&n>=0
+           if(valid(usage.prompt_tokens)){
+             stats.input=usage.prompt_tokens
+             stats.inputEstimated=false
+           }
+           if(valid(usage.completion_tokens))stats.output=usage.completion_tokens
+           const cached=usage.prompt_tokens_details?.cached_tokens??usage.cached_tokens
+           if(valid(cached))stats.cache=cached
+         }
+         const choice=packet.choices?.[0]
          if(choice?.delta?.content){
            received=true
            e.sender.send('part',choice.delta.content)
          }
-         if(choice?.finish_reason==='length')return 'Ausgabelimit erreicht.'
+         if(choice?.finish_reason==='length')limited=true
          if(choice?.finish_reason==='stop')finished=true
        }
      }
-     return finished&&received?'':'Antwort unvollständig.'
+     return limited?'Ausgabelimit erreicht.':finished&&received?'':'Antwort unvollständig.'
    }catch{
      return controller.signal.aborted?(controller.signal.reason==='timeout'?'Zeitlimit erreicht.':'Abgebrochen.'):'Verbindung fehlgeschlagen. Prüfe Netzwerk und Server.'
    }finally{clearTimeout(timer);active=null}
+   }
  })
  const win=new BrowserWindow({width:1060,height:760,minWidth:760,minHeight:560,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'bridge.js')}})
  win.loadFile('index.html')

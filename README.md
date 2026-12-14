@@ -26,3 +26,9 @@ Mit Node.js und npm im Projektordner ausführen.
     npx electron test.js
 
 Der Test verwendet simulierte Antworten. Für den Paketbau auf Windows mit Python 3 erwartet build.py die Windows-x64-Installation von Electron sowie die beiden offiziellen macOS-ZIPs zu Electron 45.5.0 im Projektordner. Die ZIP-Prüfsummen werden mit dem Electron-Paket abgeglichen. Der Build startet mit npm run package.
+
+## Statistik ab Version 1.1.0
+
+Öffne „Statistik“ in der Seitenleiste. Die Heatmap zeigt 26 Wochen. Du kannst nach Chat, Modell und Datum filtern. Die Erfassung beginnt mit der ersten neuen Antwort. Wenn du einen Chat löschst, entfernst du auch seine Statistik.
+
+Luma verwendet die Tokenzahlen des Servers, sofern verfügbar. ≈ kennzeichnet Schätzungen, – fehlende Werte und * unvollständige Cache-Daten. Cache-Tokens sind Teil des Inputs. Für die Stromschätzung gib die mittlere Serverleistung in Watt ein. Die Berechnung verwendet die gesamte Antwortdauer einschließlich Wartezeit und ersetzt keine Messung.
