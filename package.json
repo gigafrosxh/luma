@@ -1,1 +1,1 @@
-{"name":"luma-chat","productName":"Luma","version":"1.1.0","main":"main.js","scripts":{"start":"electron .","package":"python build.py"},"devDependencies":{"electron":"^45.5.0"}}
+{"name":"luma-chat","productName":"Luma","version":"1.2.0","main":"main.js","scripts":{"start":"electron .","package":"python build.py"},"devDependencies":{"electron":"^45.5.0"}}

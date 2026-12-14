@@ -1,6 +1,6 @@
 # Luma
 
-Deutschsprachiger Desktop-Chat für Windows und macOS mit Streaming, lokalem Chatverlauf und Modellwechsel zwischen Qwen 3.5 und Llama 3.3.
+Deutschsprachiger Desktop-Chat für Windows und macOS mit Streaming, lokalem Chatverlauf und Modellwechsel zwischen Qwen3.8 27B, Qwen3.6 27B, Qwen3.6 35B-A3B, GPT-OSS 20B und Qwen4 35B-A3B.
 
 ## Installation
 
@@ -15,7 +15,7 @@ Die Pakete sind nicht als Luma signiert oder notarisiert. macOS kann den Start b
 
 Du brauchst einen eigenen API-Key für ai-api.fnsndn.at. Trage ihn unten links unter „API-Key“ ein oder setze AI_API_KEY vor dem Start. Der gespeicherte Schlüssel wird mit Electron safeStorage verschlüsselt. Chatverläufe liegen lokal unverschlüsselt vor. Beim Senden gehen die Nachricht und der jüngste Gesprächsverlauf per HTTPS an den Server.
 
-Wähle das Modell oben im Chat. Der Denkmodus ist für Qwen verfügbar. Das gemeinsame Kontextfenster von 16.384 Tokens begrenzt die tatsächlich mögliche Antwortlänge.
+Wähle das Modell oben im Chat. Der Denkmodus ist für Qwen verfügbar. Die Modelle müssen auf dem Server installiert und freigegeben sein. Die App verwendet weiterhin ein Kontextbudget auf Basis von 16.384 Tokens.
 
 ## Entwicklung
 
@@ -32,3 +32,4 @@ Der Test verwendet simulierte Antworten. Für den Paketbau auf Windows mit Pytho
 Öffne „Statistik“ in der Seitenleiste. Die Heatmap zeigt 26 Wochen. Du kannst nach Chat, Modell und Datum filtern. Die Erfassung beginnt mit der ersten neuen Antwort. Wenn du einen Chat löschst, entfernst du auch seine Statistik.
 
 Luma verwendet die Tokenzahlen des Servers, sofern verfügbar. ≈ kennzeichnet Schätzungen, – fehlende Werte und * unvollständige Cache-Daten. Cache-Tokens sind Teil des Inputs. Für die Stromschätzung gib die mittlere Serverleistung in Watt ein. Die Berechnung verwendet die gesamte Antwortdauer einschließlich Wartezeit und ersetzt keine Messung.
+

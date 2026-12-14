@@ -7,6 +7,14 @@ app.whenReady().then(()=>{
    try{return safeStorage.decryptString(fs.readFileSync(file))}
    catch{return process.env.AI_API_KEY}
  }
+ const models={
+  "qwen3.8:27b": "Qwen3.8 27B",
+  "qwen3.6:27b": "Qwen3.6 27B",
+  "qwen3.6:35b": "Qwen3.6 35B-A3B",
+  "gpt-oss:20b": "GPT-OSS 20B",
+  "qwen4:35b-a3b": "Qwen4 35B-A3B"
+}
+ ipcMain.on('models',e=>{e.returnValue=models})
  ipcMain.handle('ready',()=>!!key())
  ipcMain.handle('save',(_,value)=>{
    if(value)fs.writeFileSync(file,safeStorage.encryptString(value))
@@ -20,8 +28,8 @@ app.whenReady().then(()=>{
    stats.ms=Date.now()-stats.at
    return {error,stats}
    async function generate(){
-   if(!['qwen3.5:35b-a3b','llama3.3:70b-instruct-q2_K'].includes(model))return 'Unbekanntes Modell.'
-   const llama=model==='llama3.3:70b-instruct-q2_K'
+   if(!Object.hasOwn(models,model))return 'Unbekanntes Modell.'
+   const gpt=model==='gpt-oss:20b'
    history=history.map(({role,content})=>({role,content}))
    if(active)return 'Anfrage läuft bereits.'
    const controller=active=new AbortController()
@@ -46,11 +54,11 @@ app.whenReady().then(()=>{
        headers:{Authorization:'Bearer '+key(),'Content-Type':'application/json'},
        body:JSON.stringify({model,messages,stream:true,stream_options:includeUsage?{include_usage:true}:undefined,
          max_tokens:16384,
-         ...(llama||think?{}:{reasoning_effort:'none',temperature:0.7,top_p:0.8,presence_penalty:1.5})})
+         ...(gpt||think?{}:{reasoning_effort:'none',temperature:0.7,top_p:0.8,presence_penalty:1.5})})
      })
      let res=await request(true)
      if(res.status===400&&/stream_options|include_usage/i.test(await res.clone().text()))res=await request(false)
-     if(!res.ok)return ({401:'API-Key ungültig. Bitte in den Einstellungen ändern.',429:'Zu viele Anfragen. Bitte kurz warten.'})[res.status]||'Serverfehler HTTP '+res.status
+     if(!res.ok)return ({404:'Modell auf dem Server nicht gefunden. Prüfe Installation und Freigabe.',401:'API-Key ungültig. Bitte in den Einstellungen ändern.',429:'Zu viele Anfragen. Bitte kurz warten.'})[res.status]||'Serverfehler HTTP '+res.status
      let limited=false,buffer='',received=false,finished=false
      for await(const part of res.body.pipeThrough(new TextDecoderStream())){
        const lines=(buffer+part).split('\n')

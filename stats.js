@@ -17,7 +17,7 @@ Antwortdauer × angenommene mittlere Leistung, inklusive Lade- und Wartezeit. Ke
 <div class="note">Lokale Daten ab diesem Update. Beim Löschen eines Chats verschwinden seine Werte. ≈ enthält Schätzungen mit rund vier Zeichen pro Token. Cache ist Teil des Inputs. „–“ bedeutet unbekannt, * bedeutet unvollständig.</div>`
 document.body.append(panel)
 const scope=$('#scope'),engine=$('#engine'),range=$('#range'),day=$('#day'),metric=$('#metric'),watts=$('#watts')
-for(const opt of picker.options)engine.add(new Option(modelName(opt.value),opt.value))
+
 watts.value=localStorage.watts||''
 const fmt=n=>n.toLocaleString('de-DE',{maximumFractionDigits:2})
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -116,6 +116,9 @@ function render(){
 }
 $('#insights').onclick=()=>{
  rows=[]
+ engine.options.length=1
+ const ids=new Set([...Object.keys(api.models),...chats.flat().filter(m=>m.stats).map(m=>m.model)])
+ for(const id of ids)engine.add(new Option(modelName(id),id))
  scope.replaceChildren(new Option('Alle Chats',''))
  chats.forEach((c,i)=>{
    scope.add(new Option((i+1)+' · '+c[0].content.slice(0,60),String(i)))
