@@ -1,0 +1,13 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'"><title>Luma</title><link rel="stylesheet" href="style.css">
+<aside><div class="brand"><svg viewBox="0 0 40 40" width="34" height="34"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#8bfbff"/><stop offset=".52" stop-color="#768aff"/><stop offset="1" stop-color="#eb99ff"/></linearGradient></defs><path fill="url(#g)" d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>Luma</div>
+<button id="fresh" data-icon="plus">Neuer Chat<kbd>Ctrl N</kbd></button>
+<small>VERLAUF</small><nav></nav>
+<button id="settings" data-icon="gear">API-Key</button></aside>
+<main><header><button id="panel" title="Seitenleiste" data-icon="panel"></button><select id="model" aria-label="Modell auswählen"><option value="qwen3.5:35b-a3b">Qwen 3.5 · 35B-A3B</option><option value="llama3.3:70b-instruct-q2_K">Llama 3.3 · 70B Q2_K</option></select><button id="remove" title="Chat löschen" data-icon="trash"></button><button id="theme" title="Farbschema wechseln" data-icon="sun"></button></header>
+<article><section></section></article>
+<div id="dock"><div id="notice" role="status"></div>
+<div id="box"><textarea rows="2" placeholder="Frag mich etwas …"></textarea><footer><label><input id="think" type="checkbox"><span data-icon="think">Denkmodus</span></label><button id="send" title="Senden" data-icon="send"></button></footer></div>
+<div id="ideas"></div></div>
+<div id="hint">Luma kann Fehler machen. Prüfe wichtige Informationen.</div></main>
+<dialog><b>API-Key</b><p>Dein Schlüssel für ai-api.fnsndn.at wird auf diesem Gerät verschlüsselt gespeichert.</p><div id="state"></div><input type="password" id="secret" placeholder="API-Key eingeben"><footer><button id="forget">Entfernen</button><button id="cancel">Schließen</button><button id="save">Speichern</button></footer></dialog>
+<script src="art.js"></script><script src="ui.js"></script></html>

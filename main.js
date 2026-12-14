@@ -1,0 +1,70 @@
+const {app,BrowserWindow,ipcMain,safeStorage,net}=require('electron')
+const fs=require('node:fs'), path=require('node:path')
+let active
+app.whenReady().then(()=>{
+ const file=path.join(app.getPath('userData'),'access.bin')
+ function key(){
+   try{return safeStorage.decryptString(fs.readFileSync(file))}
+   catch{return process.env.AI_API_KEY}
+ }
+ ipcMain.handle('ready',()=>!!key())
+ ipcMain.handle('save',(_,value)=>{
+   if(value)fs.writeFileSync(file,safeStorage.encryptString(value))
+   else fs.rmSync(file,{force:true})
+   return !!key()
+ })
+ ipcMain.on('stop',()=>active?.abort())
+ ipcMain.handle('ask',async(e,history,think,model)=>{
+   if(!['qwen3.5:35b-a3b','llama3.3:70b-instruct-q2_K'].includes(model))return 'Unbekanntes Modell.'
+   const llama=model==='llama3.3:70b-instruct-q2_K'
+   history=history.map(({role,content})=>({role,content}))
+   if(active)return 'Anfrage läuft bereits.'
+   const controller=active=new AbortController()
+   const timer=setTimeout(()=>controller.abort('timeout'),30*60*1000)
+   try{
+     const messages=history.slice(-1)
+     // Approximate token budget, retaining complete pairs.
+     const cost=m=>Buffer.byteLength(m.content)+32
+     // Keep some room for generation even with long histories.
+     // The server enforces the shared context independently of max_tokens.
+     let left=16384-4096-256-cost(messages[0])
+     if(left<0)return 'Bitte kürze deine Nachricht.'
+     for(let i=history.length-3;i>=0;i-=2){
+       left-=cost(history[i])+cost(history[i+1])
+       if(left<0)break
+       messages.unshift(history[i],history[i+1])
+     }
+     const res=await net.fetch('https://ai-api.fnsndn.at/v1/chat/completions',{
+       method:'POST',redirect:'error',signal:controller.signal,
+       headers:{Authorization:'Bearer '+key(),'Content-Type':'application/json'},
+       body:JSON.stringify({model,messages,stream:true,
+         max_tokens:16384,
+         ...(llama||think?{}:{reasoning_effort:'none',temperature:0.7,top_p:0.8,presence_penalty:1.5})})
+     })
+     if(!res.ok)return ({401:'API-Key ungültig. Bitte in den Einstellungen ändern.',429:'Zu viele Anfragen. Bitte kurz warten.'})[res.status]||'Serverfehler HTTP '+res.status
+     let buffer='',received=false,finished=false
+     for await(const part of res.body.pipeThrough(new TextDecoderStream())){
+       const lines=(buffer+part).split('\n')
+       buffer=lines.pop()
+       for(const line of lines){
+         if(!line.startsWith('data:'))continue
+         const data=line.slice(5).trim()
+         if(data==='[DONE]')return received?'':'Keine Textantwort. Versuche es ohne Denkmodus.'
+         const choice=JSON.parse(data).choices?.[0]
+         if(choice?.delta?.content){
+           received=true
+           e.sender.send('part',choice.delta.content)
+         }
+         if(choice?.finish_reason==='length')return 'Ausgabelimit erreicht.'
+         if(choice?.finish_reason==='stop')finished=true
+       }
+     }
+     return finished&&received?'':'Antwort unvollständig.'
+   }catch{
+     return controller.signal.aborted?(controller.signal.reason==='timeout'?'Zeitlimit erreicht.':'Abgebrochen.'):'Verbindung fehlgeschlagen. Prüfe Netzwerk und Server.'
+   }finally{clearTimeout(timer);active=null}
+ })
+ const win=new BrowserWindow({width:1060,height:760,minWidth:760,minHeight:560,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'bridge.js')}})
+ win.loadFile('index.html')
+ win.on('closed',()=>app.quit())
+})

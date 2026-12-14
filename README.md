@@ -1,0 +1,28 @@
+# Luma
+
+Deutschsprachiger Desktop-Chat für Windows und macOS mit Streaming, lokalem Chatverlauf und Modellwechsel zwischen Qwen 3.5 und Llama 3.3.
+
+## Installation
+
+Lade das passende ZIP aus den [Releases](https://github.com/gigafrosxh/luma/releases/latest) und entpacke es vollständig.
+
+- Windows x64 – Öffne Luma.exe im entpackten Ordner.
+- macOS – Wähle arm64 für Apple Silicon oder x64 für Intel und starte Luma.command im entpackten Ordner.
+
+Die Pakete sind nicht als Luma signiert oder notarisiert. macOS kann den Start blockieren.
+
+## Zugang und Daten
+
+Du brauchst einen eigenen API-Key für ai-api.fnsndn.at. Trage ihn unten links unter „API-Key“ ein oder setze AI_API_KEY vor dem Start. Der gespeicherte Schlüssel wird mit Electron safeStorage verschlüsselt. Chatverläufe liegen lokal unverschlüsselt vor. Beim Senden gehen die Nachricht und der jüngste Gesprächsverlauf per HTTPS an den Server.
+
+Wähle das Modell oben im Chat. Der Denkmodus ist für Qwen verfügbar. Das gemeinsame Kontextfenster von 16.384 Tokens begrenzt die tatsächlich mögliche Antwortlänge.
+
+## Entwicklung
+
+Mit Node.js und npm im Projektordner ausführen.
+
+    npm ci
+    npm start
+    npx electron test.js
+
+Der Test verwendet simulierte Antworten. Für den Paketbau auf Windows mit Python 3 erwartet build.py die Windows-x64-Installation von Electron sowie die beiden offiziellen macOS-ZIPs zu Electron 45.5.0 im Projektordner. Die ZIP-Prüfsummen werden mit dem Electron-Paket abgeglichen. Der Build startet mit npm run package.
