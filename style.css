@@ -125,3 +125,4 @@ dialog[open],.sending .user:nth-last-child(2),.sending .assistant:last-child{ani
 #choices button{text-align:left}
 nav:not(:empty):not(:has(button:not([hidden])))::after{content:'Keine Treffer';display:block;padding:10px;color:var(--muted)}
 @media(max-width:850px){header{gap:3px}header button{padding:7px}}
+nav button.responding::after{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:auto}

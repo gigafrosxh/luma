@@ -1,6 +1,6 @@
 const {app,BrowserWindow,ipcMain,safeStorage,net}=require('electron')
 const fs=require('node:fs'), path=require('node:path')
-let active
+const active=new Map()
 app.whenReady().then(()=>{
  const file=path.join(app.getPath('userData'),'access.bin')
  function key(){
@@ -21,18 +21,21 @@ app.whenReady().then(()=>{
    else fs.rmSync(file,{force:true})
    return !!key()
  })
- ipcMain.on('stop',()=>active?.abort())
- ipcMain.handle('ask',async(e,history,think,model)=>{
+ ipcMain.on('stop',(e,id)=>active.get(e.sender.id+':'+id)?.abort())
+ ipcMain.handle('ask',async(e,id,history,think,model)=>{
+   const requestId=e.sender.id+':'+id
    const stats={at:Date.now()}
+   let reply=''
    const error=await generate()
    stats.ms=Date.now()-stats.at
-   return {error,stats}
+   return {error,stats,reply}
    async function generate(){
    if(!Object.hasOwn(models,model))return 'Unbekanntes Modell.'
    const gpt=model==='gpt-oss:20b'
    history=history.map(({role,content})=>({role,content}))
-   if(active)return 'Anfrage läuft bereits.'
-   const controller=active=new AbortController()
+   if(active.has(requestId))return 'Anfrage läuft bereits.'
+   const controller=new AbortController()
+   active.set(requestId,controller)
    const timer=setTimeout(()=>controller.abort('timeout'),30*60*1000)
    try{
      const messages=history.slice(-1)
@@ -82,7 +85,8 @@ app.whenReady().then(()=>{
          const choice=packet.choices?.[0]
          if(choice?.delta?.content){
            received=true
-           e.sender.send('part',choice.delta.content)
+           reply+=choice.delta.content
+           e.sender.send('part',id,choice.delta.content)
          }
          if(choice?.finish_reason==='length')limited=true
          if(choice?.finish_reason==='stop')finished=true
@@ -91,7 +95,7 @@ app.whenReady().then(()=>{
      return limited?'Ausgabelimit erreicht.':finished&&received?'':'Antwort unvollständig.'
    }catch{
      return controller.signal.aborted?(controller.signal.reason==='timeout'?'Zeitlimit erreicht.':'Abgebrochen.'):'Verbindung fehlgeschlagen. Prüfe Netzwerk und Server.'
-   }finally{clearTimeout(timer);active=null}
+   }finally{clearTimeout(timer);active.delete(requestId)}
    }
  })
  const win=new BrowserWindow({width:1060,height:760,minWidth:760,minHeight:560,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'bridge.js')}})

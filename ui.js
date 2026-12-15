@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s), log=$('section'), input=$('textarea'), modal=$('dialog')
-let chats=JSON.parse(localStorage.chats||'[]'), chat=chats[0]||[],busy=false,answer
+let chats=JSON.parse(localStorage.chats||'[]'), chat=chats[0]||[],nextRequest=0
+const pending=new Map(), unsaved=new Map(), notices=new WeakMap()
 function button(parent,text,action){
  const el=document.createElement('button')
  el.textContent=text
@@ -38,14 +39,14 @@ function updateModel(){
 }
 picker.onchange=updateModel
 updateModel()
-function message({role,content,model,stats}){
+function message({role,content,model,stats},streaming=false){
  const el=document.createElement('p')
  el.className=role
  if(role==="assistant")el.dataset.author="✦   "+modelName(model)
  el.textContent=content
  log.append(el)
- if(role==='user'&&!busy)button(log,'Erneut bearbeiten',()=>insertDraft(content)).className='editQuestion'
- if(role==="assistant"&&content){
+ if(role==='user'&&!streaming)button(log,'Erneut bearbeiten',()=>insertDraft(content)).className='editQuestion'
+ if(role==="assistant"&&content&&!streaming){
    const meta=document.createElement('div')
    meta.className='usage'
    if(stats)meta.textContent=(stats.inputEstimated?'≈':'')+stats.input+' Input · '+(stats.outputEstimated?'≈':'')+stats.output+' Output · '+(stats.cache??'–')+' Cache · '+(stats.ms/1000).toFixed(1)+' s'
@@ -61,21 +62,34 @@ function message({role,content,model,stats}){
 function bottom(){ $('article').scrollTop=$('article').scrollHeight }
 function draft(){
  if(chat.length){chat[0].draft=input.value;persist()}
+ else if(unsaved.has(chat))unsaved.get(chat).draft=input.value
  else try{localStorage.newDraft=input.value}catch{$('#notice').textContent='Entwurf konnte nicht gespeichert werden.'}
 }
 input.oninput=draft
 function insertDraft(text){
- if(busy)return
  if(input.value&&input.value!==text&&!confirm('Aktuellen Entwurf ersetzen?'))return
  input.value=text
  draft()
  input.focus()
 }
 const search=$('#search')
-search.oninput=()=>{
- Array.from($('nav').children).forEach((el,i)=>{
-   el.hidden=!chats[i].some(m=>m.content.toLowerCase().includes(search.value.trim().toLowerCase()))
- })
+search.oninput=renderNav
+function renderNav(){
+ const query=search.value.trim().toLowerCase()
+ $('nav').replaceChildren()
+ for(const c of [...unsaved.keys(),...chats]){
+   const request=pending.get(c)
+   const title=c[0]?.content??unsaved.get(c).title
+   const b=button($('nav'),'',()=>show(c))
+   b.innerHTML=icon('chat')+'<span></span>'
+   b.lastChild.textContent=title
+   if(request){
+     b.classList.add('responding')
+     b.title='Antwort läuft'
+   }
+   b.hidden=![title,request?.question.content??'',...c.map(m=>m.content)].some(text=>text.toLowerCase().includes(query))
+   b.classList.toggle('selected',chat===c)
+ }
 }
 function markdown(){
  return chat.map(m=>'## '+(m.role==='user'?'Du':modelName(m.model))+'\n\n'+m.content).join('\n\n')
@@ -89,29 +103,32 @@ $('#export').onclick=()=>{
 }
 function show(next){
  if(next!==chat&&!reduced.matches)log.animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:240,easing:"ease-out"})
- document.body.classList.toggle('home',!next.length)
- $('#ideas').replaceChildren()
  chat=next
- input.value=chat.length?(chat[0].draft||''):(localStorage.newDraft||'')
- $('#notice').textContent=''
+ const request=pending.get(chat)
+ document.body.classList.toggle('home',!chat.length&&!request)
+ document.body.classList.toggle('sending',!!request)
+ $('#send').innerHTML=icon(request?'stop':'send')
+ $('#send').title=request?'Stoppen':'Senden'
+ $('#send').disabled=!!request?.stopping
+ input.value=chat.length?(chat[0].draft||''):(unsaved.get(chat)?.draft??localStorage.newDraft??'')
+ $('#notice').textContent=request?request.status:(notices.get(chat)||'')
+ $('#ideas').replaceChildren()
  log.replaceChildren()
- $('nav').replaceChildren()
- chats.forEach(c=>{
- const b=button($('nav'),'',()=>show(c))
- b.innerHTML=icon('chat')+'<span></span>'
- b.lastChild.textContent=c[0].content
- b.classList.toggle('selected',chat===c)
- })
- search.oninput()
- $('#export').hidden=$('#remove').hidden=!chat.length
- if(!chat.length){
+ renderNav()
+ $('#export').hidden=!chat.length
+ $('#remove').hidden=!chat.length&&!unsaved.has(chat)
+ if(!chat.length&&!request){
    log.innerHTML='<div id="welcome"><canvas width="1440" height="380" aria-hidden="true"></canvas><h1>Wie kann ich dir <em>helfen?</em></h1></div>'
    aurora()
    for(const [label,prompt] of [['Text verbessern','Verbessere diesen Text auf Deutsch.\n\n'],['Ideen finden','Gib mir fünf Ideen für '],['Etwas erklären','Erkläre mir in einfachen Worten ']]){
      button($('#ideas'),label,()=>{insertDraft(prompt)}).insertAdjacentHTML('afterbegin',icon(['pen','star','book'][$('#ideas').children.length-1]))
    }
- }else chat.forEach(message)
- if(chat.length)bottom()
+ }else chat.forEach(entry=>message(entry))
+ if(request){
+   message(request.question,true)
+   request.answer=message({role:'assistant',content:request.reply,model:request.model},true)
+ }
+ if(chat.length||request)bottom()
  input.focus()
 }
 function persist(){
@@ -121,8 +138,12 @@ function persist(){
 $('#fresh').onclick=()=>show([])
 $('#remove').onclick=()=>{
  if(confirm('Diesen Chat endgültig löschen?')){
+ const request=pending.get(chat)
+ if(request)api.stop(request.id)
+ pending.delete(chat)
+ unsaved.delete(chat)
  chats=chats.filter(c=>c!==chat)
- show(chats[0]||[])
+ show(chats[0]||unsaved.keys().next().value||[])
  persist()
  }
 }
@@ -138,64 +159,71 @@ async function save(value){
 }
 $('#save').onclick=()=>{if($('#secret').value.trim())save($('#secret').value.trim())}
 $('#forget').onclick=()=>save('')
-api.listen(s=>{
- if(!answer)return
+api.listen((id,part)=>{
+ const request=[...pending.values()].find(entry=>entry.id===id)
+ if(!request)return
+ request.reply+=part
+ if(!request.stopping)request.status=''
+ if(pending.get(chat)!==request)return
  const area=$('article'),stick=area.scrollHeight-area.scrollTop-area.clientHeight<80
- answer.textContent+=s
- $('#notice').textContent=''
+ request.answer.textContent=request.reply
+ $('#notice').textContent=request.status
  if(stick)bottom()
 })
 $('#send').onclick=async()=>{
- if(busy)return api.stop()
- const content=input.value.trim()
+ const target=chat
+ const running=pending.get(target)
+ if(running){
+   if(running.stopping)return
+   running.stopping=true
+   running.status='Antwort wird gestoppt …'
+   $('#send').disabled=true
+   $('#notice').textContent=running.status
+   return api.stop(running.id)
+ }
+ const original=input.value,content=original.trim()
  if(!content)return
- if(!await api.ready())return $('#settings').click()
- if(busy)return
- const model=picker.value
- busy=true
- document.body.classList.add('sending')
+ const ready=await api.ready()
+ if(chat!==target||input.value!==original||pending.has(target))return
+ if(!ready)return $('#settings').click()
+ const model=picker.value,think=$('#think').checked
  const question={role:'user',content}
- log.replaceChildren()
- chat.forEach(message)
- message(question)
- answer=message({role:'assistant',content:'',model})
- input.value=''
- input.disabled=true
- $('aside').inert=$('header').inert=true
- document.body.classList.remove('home')
- $('#send').innerHTML=icon('stop')
- $('#send').title='Stoppen'
- $('#notice').textContent=modelName(model)+' antwortet …'
- bottom()
- let error,stats
- try{({error,stats}=await api.ask([...chat,question],$('#think').checked,model))}
- catch{error='Anfrage fehlgeschlagen.'}
- const reply=answer.textContent
- answer=null
- busy=false
- document.body.classList.remove('sending')
- input.disabled=false
- $('aside').inert=$('header').inert=false
-
- $('#send').innerHTML=icon('send')
- $('#send').title='Senden'
+ const request={id:++nextRequest,question,model,reply:'',status:modelName(model)+' antwortet …'}
+ pending.set(target,request)
+ notices.delete(target)
+ if(target.length)delete target[0].draft
+ else{
+   if(!unsaved.has(target))localStorage.removeItem('newDraft')
+   unsaved.set(target,{title:content,draft:''})
+ }
+ show(target)
+ let error,stats,reply
+ try{({error,stats,reply}=await api.ask(request.id,[...target,question],think,model))}
+ catch{error='Anfrage fehlgeschlagen.';reply=request.reply}
+ if(pending.get(target)!==request)return
+ pending.delete(target)
  if(reply){
    if(stats&&stats.output==null){
      stats.output=Math.ceil(reply.length/4)
      stats.outputEstimated=true
    }
-   if(chat.length)delete chat[0].draft
-   else localStorage.removeItem('newDraft')
-   chat.push(question,{role:'assistant',content:reply,model,stats})
-   chats=[chat,...chats.filter(c=>c!==chat)]
- }
- show(chat)
- if(!reply)input.value=content
- $('#notice').textContent=error||''
+   const nextDraft=unsaved.get(target)?.draft
+   if(nextDraft)question.draft=nextDraft
+   target.push(question,{role:'assistant',content:reply,model,stats})
+   unsaved.delete(target)
+   chats=[target,...chats.filter(c=>c!==target)]
+ }else if(target.length)target[0].draft||=original
+ else unsaved.get(target).draft||=original
+ notices.set(target,error||'')
+ if(chat===target)show(target)
+ else renderNav()
  persist()
 }
 input.onkeydown=e=>{
- if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#send').click()}
+ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){
+   e.preventDefault()
+   if(!pending.has(chat))$('#send').click()
+ }
 }
 show(chat)
 
@@ -213,11 +241,14 @@ $('#theme').onclick=()=>{
 $('#panel').onclick=()=>document.body.classList.toggle('collapsed')
 if(navigator.platform.includes('Mac'))$('kbd').textContent='⌘ N'
 document.onkeydown=e=>{
- if(!busy&&!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+ if(!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
    e.preventDefault()
    document.body.classList.remove('collapsed')
    search.focus()
  }
- if(!busy&&!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='n')$('#fresh').click()
+ if(!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='n'){
+   e.preventDefault()
+   $('#fresh').click()
+ }
 }
 

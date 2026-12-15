@@ -4,6 +4,18 @@ process.env.AI_API_KEY='test'
 let calls=0
 Object.defineProperty(net,'fetch',{value:async(url,opt)=>{
  const body=JSON.parse(opt.body)
+ const prompt=body.messages.at(-1).content
+ if(prompt==='Hintergrundtest'){
+   return new Response(new ReadableStream({
+     start(stream){
+       stream.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Teil A"}}]}\n\n'))
+       opt.signal.addEventListener('abort',()=>stream.error(opt.signal.reason),{once:true})
+     }
+   }))
+ }
+ if(prompt==='Zweiter Chat'){
+   return new Response('data: {"choices":[{"delta":{"content":"Antwort B"}}]}\n\ndata: [DONE]\n\n')
+ }
  const sampling={reasoning_effort:'none',temperature:0.7,top_p:0.8,presence_penalty:1.5}
  if(!body.stream_options.include_usage||body.max_tokens!==16384||!body.stream)throw Error('Ausgabelimit oder Streaming')
  for(const [key,value] of Object.entries(sampling)){
@@ -27,7 +39,7 @@ app.on('browser-window-created',(_,win)=>{
  $('#think').checked=n===2
  input.value=n===1?'a'.repeat(7000):'Hallo'
  await $('#send').onclick()
- if(chat.length!==2*n||chat.at(-1).content!=='Grüße')throw Error($('#notice').textContent)
+ if(chat.length!==2*n||chat.at(-1).content!=='Grüße')throw Error('Antwort '+n+': '+chat.length+' Nachrichten. '+$('#notice').textContent)
  }
  if(chat[1].stats.cache!==64||!chat.at(-1).stats.outputEstimated)throw Error('usage')
  if(!markdown().includes('## GPT-OSS 20B'))throw Error('export')
@@ -54,6 +66,43 @@ app.on('browser-window-created',(_,win)=>{
  window.confirm=()=>true
  $('#remove').click()
  if(localStorage.chats!=='[]')throw Error('delete')
+ })()`)
+ await win.webContents.executeJavaScript(`(async()=>{
+ const send=text=>{
+   input.value=text
+   return $('#send').onclick()
+ }
+ const first=send('Hintergrundtest')
+ for(let i=0;i<200&&$('.assistant')?.textContent!=='Teil A';i++){
+   await new Promise(resolve=>setTimeout(resolve,20))
+ }
+ if($('.assistant')?.textContent!=='Teil A')throw Error('Erster Stream startete nicht')
+ if(!$('nav button').classList.contains('responding'))throw Error('Laufstatus fehlt')
+ if(input.disabled)throw Error('Entwurf während Antwort blockiert')
+ input.value='Nächste Frage'
+ input.oninput()
+ input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',cancelable:true}))
+ if($('#send').disabled)throw Error('Enter hat die Antwort gestoppt')
+ $('#choose').click()
+ if(!catalog.open)throw Error('Modellmenü ist blockiert')
+ $('#dismiss').click()
+ $('#insights').click()
+ if(!$('#leave').closest('dialog').open)throw Error('Statistik ist blockiert')
+ $('#leave').click()
+ $('#fresh').click()
+ if(input.disabled||$('#send').title!=='Senden')throw Error('Neuer Chat ist blockiert')
+ await send('Zweiter Chat')
+ if(chat.at(-1)?.content!=='Antwort B')throw Error('Zweiter Chat erhielt eine falsche Antwort')
+ input.value='Entwurf B'
+ input.oninput()
+ $('nav button.responding').click()
+ if($('.assistant')?.textContent!=='Teil A'||$('#send').title!=='Stoppen')throw Error('Laufender Stream wurde nicht wiederhergestellt')
+ $('#send').click()
+ await first
+ if(chat.at(-1)?.content!=='Teil A'||$('#notice').textContent!=='Abgebrochen.')throw Error('Stopp betraf den falschen Stream')
+ if(input.value!=='Nächste Frage')throw Error('Entwurf während Antwort ging verloren')
+ Array.from($('nav').children).find(el=>el.textContent==='Zweiter Chat').click()
+ if(input.value!=='Entwurf B'||chat.at(-1)?.content!=='Antwort B')throw Error('Zweiter Chat oder Entwurf wurde verändert')
  })()`)
  console.log('PASS',calls);app.exit(0)
  }catch(e){console.error(e);app.exit(1)}
